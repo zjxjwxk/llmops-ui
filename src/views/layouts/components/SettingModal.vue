@@ -17,6 +17,13 @@ const emits = defineEmits(['update:visible'])
 const updateName = ref(false)
 const updatePassword = ref(false)
 const accountStore = useAccountStore()
+
+// 构建头像文件列表：后端头像为空时返回空列表，避免出现裂图
+const buildAvatarFileList = () => {
+  const avatar = String(accountStore.account.avatar || '').trim()
+  return avatar ? [{ uid: 1, name: '账号头像', url: avatar }] : []
+}
+
 const accountForm = reactive<{
   fileList: any[]
   name: string
@@ -24,7 +31,7 @@ const accountForm = reactive<{
   password: string
   email: string
 }>({
-  fileList: [{ uid: 1, name: '账号头像', url: accountStore.account.avatar }],
+  fileList: buildAvatarFileList(),
   name: accountStore.account.name,
   avatar: accountStore.account.avatar,
   password: '',
@@ -51,7 +58,7 @@ watch(
 
     // 无论是开启还是关闭模态窗，均从Local Storage获取最新数据，确保下次打开时数据正确展示
     Object.assign(accountForm, {
-      fileList: [{ uid: 1, name: '账号头像', url: accountStore.account.avatar }],
+      fileList: buildAvatarFileList(),
       name: accountStore.account.name,
       avatar: accountStore.account.avatar,
       password: '',
