@@ -84,13 +84,31 @@ const baseFetch = <T>(url: string, fetchOptions: FetchOptionType): Promise<T> =>
       globalThis
         .fetch(urlWithPrefix, options as RequestInit)
         .then(async (res) => {
-          const json = await res.json()
+          // HTTP层面的鉴权失败（服务器直接返回401状态码），清除凭证并跳转到登录页面
+          if (res.status === 401) {
+            clearCredential()
+            await router.replace({ path: '/auth/login' })
+            reject(new Error('用户未登录'))
+            return
+          }
+
+          // 解析响应体为JSON（响应体可能不是JSON格式，例如错误页面）
+          let json
+          try {
+            json = await res.json()
+          } catch {
+            Message.error('响应解析失败')
+            reject(new Error('响应解析失败'))
+            return
+          }
+
           if (json.code === httpCode.success) {
             resolve(json)
           } else if (json.code === httpCode.unauthorized) {
-            // 用户鉴权失败，清除凭证并跳转到登录页面
+            // 业务层面的鉴权失败，清除凭证并跳转到登录页面
             clearCredential()
             await router.replace({ path: '/auth/login' })
+            reject(new Error(json.message))
           } else {
             Message.error(json.message)
             reject(new Error(json.message))
@@ -114,7 +132,7 @@ export const ssePost = async (
   const options = Object.assign({}, baseFetchOptions, { method: 'POST' }, fetchOptions)
 
   // 将Local Storage中的Access Token添加到Authorization请求头中
-  const { credential } = useCredentialStore()
+  const { credential, clear: clearCredential } = useCredentialStore()
   const access_token = credential.access_token
   if (access_token) {
     options.headers.set('Authorization', `Bearer ${access_token}`)
@@ -133,6 +151,14 @@ export const ssePost = async (
 
   // 发起fetch请求，并处理流式事件响应
   const response = await globalThis.fetch(urlWithPrefix, options as RequestInit)
+
+  // HTTP层面的鉴权失败（服务器直接返回401状态码），清除凭证并跳转到登录页面
+  if (response.status === 401) {
+    clearCredential()
+    await router.replace({ path: '/auth/login' })
+    throw new Error('用户未登录')
+  }
+
   return handleStream(response, onData)
 }
 
@@ -239,14 +265,20 @@ export const upload = <T>(url: string, options: any = {}): Promise<T> => {
     xhr.onreadystatechange = async () => {
       // 判断XHR状态
       if (xhr.readyState === XMLHttpRequest.DONE) {
-        if (xhr.status === 200) {
+        if (xhr.status === 401) {
+          // HTTP层面的鉴权失败（服务器直接返回401状态码），清除凭证并跳转到登录页面
+          clearCredential()
+          await router.replace({ path: '/auth/login' })
+          reject(new Error('用户未登录'))
+        } else if (xhr.status === 200) {
           const response = xhr.response
           if (response.code === httpCode.success) {
             resolve(response)
           } else if (response.code === httpCode.unauthorized) {
-            // 用户鉴权失败，清除凭证并跳转到登录页面
+            // 业务层面的鉴权失败，清除凭证并跳转到登录页面
             clearCredential()
             await router.replace({ path: '/auth/login' })
+            reject(new Error(response.message))
           } else {
             reject(xhr.response)
           }
