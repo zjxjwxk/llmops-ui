@@ -59,7 +59,13 @@ watch(
         <!--应用基础信息-->
         <div class="flex items-center gap-3 mb-3">
           <!--左侧图标-->
-          <a-avatar :size="40" shape="square" class="!rounded-lg" :image-url="app?.icon" />
+          <a-avatar
+            :size="40"
+            shape="square"
+            class="!rounded-lg"
+            :image-url="app?.icon"
+            :style="{ backgroundColor: 'transparent' }"
+          />
           <!--右侧信息-->
           <div class="flex flex-col">
             <div class="text-gray-700 font-bold">{{ app.name }}</div>
